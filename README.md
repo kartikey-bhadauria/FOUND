@@ -1,29 +1,65 @@
-# Welcome to your Lovable project
+# FOUND. — Campus Lost & Found
 
-This project was built with [Lovable](https://lovable.dev).
+Report a lost or found item on campus in 15 seconds and get it back in days.
 
-## Build with Lovable
+## Features
 
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
+- **Live Feed** — Real-time lost/found items with category filtering
+- **Swipe Deck** — Tinder-style matching for found items
+- **Report Flow** — 15-second reporting with photo, location, and secret hint
+- **Command Palette** — `⌘K` to search items instantly
+- **Item Detail** — Claim workflow with verification
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
+## Tech Stack
+
+- **Framework:** TanStack Start (React + SSR)
+- **Styling:** Tailwind CSS v4
+- **State:** TanStack Query + Router
+- **Animations:** Framer Motion
+- **Search:** Fuse.js
+- **Deploy:** Cloudflare Workers (via Nitro)
 
 ## Development
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+```bash
+# Install deps
+npm install
 
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+# Start dev server
 npm run dev
+
+# Run tests
+npm test
+
+# Production build
+npm run build
+
+# Preview production build
+npm run preview
 ```
 
-## Built with
+## Scripts
 
-- TanStack Start
-- TypeScript
-- React
-- Tailwind CSS
+| Command | Description |
+|---------|-------------|
+| `npm run dev` | Start dev server (port 8080) |
+| `npm run build` | Build for production |
+| `npm run preview` | Preview production build |
+| `npm run lint` | Run ESLint |
+| `npm run format` | Format with Prettier |
+| `npm run test` | Run Vitest tests |
+
+## Deploy
+
+Configured for **Cloudflare Workers** via Nitro preset:
+
+```bash
+npm run build
+npx nitro deploy --prebuilt
+```
+
+Or connect the GitHub repo to Cloudflare Pages for auto-deploys.
+
+---
+
+Built for **LLOYD Hackathon** — Problem Statement 2
