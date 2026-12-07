@@ -15,7 +15,7 @@ export function Hero() {
       <div className="mx-auto flex max-w-7xl flex-col">
         <motion.span {...up(0)} className="text-[10px] font-semibold uppercase tracking-widest">Campus Recovery Network · Est. 2026</motion.span>
         <motion.h1 {...up(0.08)} className="mt-6 text-6xl font-bold leading-[0.85] tracking-tight md:text-8xl lg:text-[11rem]">
-          LOST<br />/ FOUND
+          FOUND.
         </motion.h1>
         <motion.p {...up(0.16)} className="mt-8 max-w-sm text-sm leading-relaxed">Report it in 15 seconds. Get it back in days.</motion.p>
         <motion.div {...up(0.24)} className="mt-8 flex flex-wrap gap-3">

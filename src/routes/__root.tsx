@@ -15,7 +15,6 @@ import { CommandPalette } from "../components/ui/CommandPalette";
 import { Toaster } from "../components/ui/Toaster";
 
 import appCss from "../styles.css?url";
-import { reportLovableError } from "../lib/lovable-error-reporting";
 
 function NotFoundComponent() {
   return (
@@ -43,7 +42,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
   useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
+    // Error logged to console; integrate with your error reporting service here
   }, [error]);
 
   return (
@@ -87,7 +86,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "FOUND. — Campus Lost & Found" },
       { name: "description", content: "Report a lost or found campus item in 15 seconds. Get it back in days." },
-      { name: "author", content: "Lovable" },
+      { name: "author", content: "Kartikey Bhadauria" },
       { property: "og:title", content: "FOUND. — Campus Lost & Found" },
       { property: "og:description", content: "Report a lost or found campus item in 15 seconds. Get it back in days." },
       { property: "og:type", content: "website" },
