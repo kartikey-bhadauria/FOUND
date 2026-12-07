@@ -1,156 +1,84 @@
 /**
- * Supabase data access layer - replaces IndexedDB store
- * Swapping storage backend means rewriting this file only.
+ * Offline-first data access using IndexedDB
+ * No backend required - everything runs in the browser
  */
-import { supabase } from "./supabase";
+import { openDB, type IDBPDatabase } from "idb";
 import { buildSeed } from "./seed";
 import type { Item, ItemFilters, Stats } from "./types";
 
-const BASE_REUNITED = 309;
-const SEED_DONE_KEY = "found_seed_done";
+const DB_NAME = "found-db";
+const STORE = "items";
+const BASE_REUNITED = 309; // reunions this semester before the app's local history
 
-async function ensureSeed(): Promise<void> {
-  // Check if seed was already done in this session
-  if (sessionStorage.getItem(SEED_DONE_KEY)) return;
+let dbPromise: Promise<IDBPDatabase> | null = null;
 
-  // Check if table has any data
-  const { count } = await supabase.from("items").select("*", { count: "exact", head: true });
-  
-  if (!count || count === 0) {
-    const seedItems = buildSeed(Date.now());
-    const { error } = await supabase.from("items").insert(seedItems);
-    if (error) console.error("Seed error:", error);
+function db(): Promise<IDBPDatabase> {
+  if (!dbPromise) {
+    dbPromise = openDB(DB_NAME, 1, {
+      upgrade(d) {
+        d.createObjectStore(STORE, { keyPath: "id" });
+      },
+    }).then(async (d) => {
+      if ((await d.count(STORE)) === 0) {
+        const tx = d.transaction(STORE, "readwrite");
+        await Promise.all([...buildSeed(Date.now()).map((it) => tx.store.put(it)), tx.done]);
+      }
+      return d;
+    });
   }
-  
-  sessionStorage.setItem(SEED_DONE_KEY, "true");
-}
-
-function mapRow(row: Record<string, unknown>): Item {
-  return {
-    id: row.id as string,
-    type: row.type as "lost" | "found",
-    title: row.title as string,
-    category: row.category as Item["category"],
-    color: row.color as string,
-    location: row.location as string,
-    date: row.date as string,
-    photoUrl: row.photo_url as string,
-    status: row.status as Item["status"],
-    secretHint: row.secret_hint as string,
-    reporterTag: row.reporter_tag as "verified-finder" | "student",
-  };
+  return dbPromise;
 }
 
 async function all(): Promise<Item[]> {
-  await ensureSeed();
-  
-  const { data, error } = await supabase
-    .from("items")
-    .select("*")
-    .order("date", { ascending: false });
-  
-  if (error) throw error;
-  return (data ?? []).map(mapRow);
+  const items = (await (await db()).getAll(STORE)) as Item[];
+  return items.sort((a, b) => b.date.localeCompare(a.date));
 }
 
 export async function getItems(filters: ItemFilters = {}): Promise<Item[]> {
-  await ensureSeed();
-  
-  let query = supabase.from("items").select("*").order("date", { ascending: false });
-  
-  if (!filters.includeClosed) {
-    query = query.in("status", ["open", "pending"]);
-  }
-  if (filters.type) {
-    query = query.eq("type", filters.type);
-  }
-  if (filters.category && filters.category !== "all") {
-    query = query.eq("category", filters.category);
-  }
-  
-  const { data, error } = await query;
-  if (error) throw error;
-  return (data ?? []).map(mapRow);
+  return (await all()).filter((it) => {
+    if (!filters.includeClosed && it.status !== "open" && it.status !== "pending") return false;
+    if (filters.type && it.type !== filters.type) return false;
+    if (filters.category && filters.category !== "all" && it.category !== filters.category) return false;
+    return true;
+  });
 }
 
 export async function getItem(id: string): Promise<Item | null> {
-  await ensureSeed();
-  
-  const { data, error } = await supabase.from("items").select("*").eq("id", id).single();
-  if (error) {
-    if (error.code === "PGRST116") return null; // Not found
-    throw error;
-  }
-  return mapRow(data);
+  return ((await (await db()).get(STORE, id)) as Item | undefined) ?? null;
 }
 
 export async function addItem(input: Omit<Item, "id" | "status">): Promise<Item> {
-  await ensureSeed();
-  
-  const item: Item = { 
-    ...input, 
-    id: `it-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`, 
-    status: "open" 
-  };
-  
-  const { error } = await supabase.from("items").insert({
-    ...item,
-    photo_url: item.photoUrl,
-    secret_hint: item.secretHint,
-    reporter_tag: item.reporterTag,
-  });
-  
-  if (error) throw error;
+  const item: Item = { ...input, id: `it-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`, status: "open" };
+  await (await db()).put(STORE, item);
   return item;
 }
 
 async function setStatus(id: string, status: Item["status"]): Promise<Item | null> {
-  await ensureSeed();
-  
-  const { data, error } = await supabase
-    .from("items")
-    .update({ status })
-    .eq("id", id)
-    .select()
-    .single();
-  
-  if (error) {
-    if (error.code === "PGRST116") return null;
-    throw error;
-  }
-  return mapRow(data);
+  const item = await getItem(id);
+  if (!item) return null;
+  const next = { ...item, status };
+  await (await db()).put(STORE, next);
+  return next;
 }
 
+/** Records a claim and marks it pending. Verification is simulated in demo mode. */
 export async function claimItem(id: string, proof: { answer: string; photo?: string }): Promise<Item | null> {
   void proof;
   return setStatus(id, "pending");
 }
 
+/** Demo-mode stand-in for the desk confirming the hand-over. */
 export async function confirmReunion(id: string): Promise<Item | null> {
   return setStatus(id, "reunited");
 }
 
 export async function getMatches(itemId: string): Promise<Item[]> {
-  await ensureSeed();
-  
   const item = await getItem(itemId);
   if (!item) return [];
-  
-  const { data, error } = await supabase
-    .from("items")
-    .select("*")
-    .neq("id", item.id)
-    .neq("type", item.type)
-    .eq("category", item.category)
-    .limit(6);
-  
-  if (error) throw error;
-  return (data ?? []).map(mapRow);
+  return (await getItems()).filter((o) => o.id !== item.id && o.type !== item.type && o.category === item.category).slice(0, 6);
 }
 
 export async function getStats(): Promise<Stats> {
-  await ensureSeed();
-  
   const items = await all();
   const open = items.filter((i) => i.status === "open");
   return {
